@@ -42,37 +42,49 @@ jobs:
             "build-tools;35.0.0" \
             "platform-tools"
 
+      
       - name: Find and extract project
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP_FILE="$(find . -maxdepth 2 -type f \
-            -name 'BareeqBox-Android-Project-1.zip' \
-            -print -quit)"
+          echo "Searching for ZIP files..."
+
+          find . -type f -iname "*.zip" \
+            ! -path "./.git/*" -print
+
+          ZIP_FILE="$(find . -type f -iname "*.zip" \
+            ! -path "./.git/*" -print -quit)"
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP file was not found."
+            echo "ERROR: No ZIP file found in repository."
             exit 1
           fi
+
+          echo "Found archive: $ZIP_FILE"
 
           mkdir -p extracted
           unzip -q "$ZIP_FILE" -d extracted
 
-          PROJECT_DIR="$(dirname "$(find extracted \
-            -type f -name settings.gradle.kts \
-            -print -quit)")"
+          PROJECT_FILE="$(find extracted -type f \
+            -name settings.gradle.kts -print -quit)"
 
-          if [ -z "$PROJECT_DIR" ] || \
-             [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "Android Gradle project was not found."
-            find extracted -maxdepth 4 -type f
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: No settings.gradle.kts found."
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "ERROR: app/build.gradle.kts missing."
             exit 1
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project found at: $PROJECT_DIR"
-
+          echo "Project directory: $PROJECT_DIR"
+          
       - name: Build Debug APK
         run: |
           cd "$PROJECT_DIR"
